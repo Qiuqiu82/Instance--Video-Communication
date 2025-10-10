@@ -6,7 +6,7 @@ let retryCount = 0; // 当前重连次数
 
 const retryInterval = 2000; // 重连间隔时间，单位为毫秒
 const HEARTBEAT_INTERVAL = 5000; // 5s,心跳间隔时间，单位为毫秒
-let heartbeatTimer = null; // 心跳定时器
+let heartBeatTimer = null; // 心跳定时器
 let wsUrl = null;
 let neetReconnect = null; // 是否需要重连
 
@@ -27,12 +27,12 @@ const connectWs =()=>{
     console.log(`尝试连接....(重试次数:${retryCount}/${maxRetries}),连接地址:${wsUrl}`)
     ws =new WebSocket(wsUrl);
     ws.onopen=()=>{
-        if((retryCount>0)&&wsCheck()){
+        if((retryCount>0)&&wsCheck){
             const mainWindow = getWindow("main");
             mainWindow.webContents.send('reconnect',true);
         }
         retryCount=0;
-        console.log("ws连接成功");
+        console.log("websocket连接成功");
         startHeartBeat();
     }
 
@@ -44,7 +44,7 @@ const connectWs =()=>{
         ws.close();
     }
     ws.onclose=()=>{
-        cleanHeartBeatTimers();
+        clearHeartbeatTimers();
         handleReconnect();
     }
 }
@@ -74,16 +74,16 @@ const handleReconnect=()=>{
 }
 
 const startHeartBeat=()=>{
-    heartbeatTimer = setInterval(()=>{
+    heartBeatTimer = setInterval(()=>{
         if(ws?.readyState===WebSocket.OPEN){
            ws.send("ping");
         }
     },HEARTBEAT_INTERVAL);
 }
 
-const cleanHeartBeatTimers=()=>{
-    clearInterval(heartbeatTimer);
-    heartbeatTimer = null;
+const clearHeartbeatTimers=()=>{
+    clearInterval(heartBeatTimer);
+    heartBeatTimer = null;
 }
 
 const logout=(closeWs = true)=>{
