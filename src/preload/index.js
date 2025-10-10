@@ -5,8 +5,11 @@ import { electronAPI } from '@electron-toolkit/preload'
 const api = {
   // Login/Register window size control
   loginOrRegister: (isLogin) => ipcRenderer.invoke('LoginOrRegister', isLogin),
+  // Login success handler
+  loginSuccess: (data) => ipcRenderer.invoke('loginSuccess', data),
   // Window operations
   ipcRenderer: {
+    invoke: (channel, ...args) => ipcRenderer.invoke(channel, ...args),
     send: (channel, data) => ipcRenderer.send(channel, data),
     on: (channel, callback) => ipcRenderer.on(channel, callback),
     removeAllListeners: (channel) => ipcRenderer.removeAllListeners(channel)

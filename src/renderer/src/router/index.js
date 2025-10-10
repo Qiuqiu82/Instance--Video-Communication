@@ -7,7 +7,19 @@ const router = createRouter({
         path:'/',
         name:'登录',
         component:()=>import('@/views/login/Login.vue')
-    }]
+    },
+    {
+        path:'/home',
+        name:'主页',
+        component:()=>import('@/views/Layout.vue'),
+        redirect:'/meetingMain',
+        children:[{
+            path:'/meetingMain',
+            name:'首页',
+            component:()=>import('@/views/meeting/MeetingMain.vue')
+        }]
+    }
+]
 })
 
 export default router;

@@ -73,7 +73,12 @@ const props = defineProps({
 
 
 const winOp = (action, data) => {
-  window.api.ipcRenderer.send('WinTitleOp', { action, data })
+  // 检查是否在Electron环境中
+  if (window.api && window.api.ipcRenderer) {
+    window.api.ipcRenderer.send('WinTitleOp', { action, data })
+  } else {
+    console.warn('ipcRenderer not available in web environment')
+  }
 }
 
 const close = () => {
@@ -101,9 +106,12 @@ const maximize = () => {
 //监听
 onMounted(() => {
   isMax.value = false
-  window.api.ipcRenderer.on('winIsMax', (e, result) => {
-    isMax.value = result
-  })
+  // 检查是否在Electron环境中
+  if (window.api && window.api.ipcRenderer) {
+    window.api.ipcRenderer.on('winIsMax', (e, result) => {
+      isMax.value = result
+    })
+  }
 })
 
 defineExpose({

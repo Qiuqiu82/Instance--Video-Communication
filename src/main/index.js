@@ -3,7 +3,7 @@ import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { saveWindow } from './windowProxy'
-import { onLoginOrRegister,onWinTitleOp } from './ipc'
+import { onLoginOrRegister,onWinTitleOp,onLoginSuccess} from './ipc'
 
 function createWindow() {
   // Create the browser window.
@@ -56,6 +56,19 @@ tray.on('click',()=>{
 })
 
 
+  // 设置安全头
+  mainWindow.webContents.session.webRequest.onHeadersReceived((details, callback) => {
+    callback({
+      responseHeaders: {
+        ...details.responseHeaders,
+        'X-Content-Type-Options': ['nosniff'],
+        'X-Frame-Options': ['DENY'],
+        'X-XSS-Protection': ['1; mode=block'],
+        'Referrer-Policy': ['strict-origin-when-cross-origin']
+      }
+    })
+  })
+
   mainWindow.webContents.setWindowOpenHandler((details) => {
     shell.openExternal(details.url)
     return { action: 'deny' }
@@ -90,7 +103,8 @@ app.whenReady().then(() => {
   // Initialize IPC handlers
   onLoginOrRegister()
   onWinTitleOp()
-
+//登录成功和主进程的交互
+  onLoginSuccess()
   createWindow()
 
   app.on('activate', function () {

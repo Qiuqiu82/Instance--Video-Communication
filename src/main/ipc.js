@@ -1,5 +1,6 @@
 import { BrowserWindow, ipcMain } from 'electron'
 import { getWindow } from './windowProxy'
+import { initWs } from './wsClient'
 
 const onLoginOrRegister = () => {
   ipcMain.handle('LoginOrRegister', (e, isLogin) => {
@@ -8,12 +9,13 @@ const onLoginOrRegister = () => {
     const register_height = 485
     const mainWindow = getWindow('main')
     mainWindow.setResizable(true)
-   // mainWindow.setMinimumSize(login_width, login_height)
+    //mainWindow.setMinimumSize(login_width, login_height)
     if (isLogin) {
       mainWindow.setSize(login_width, login_height)
     } else {
       mainWindow.setSize(login_width, register_height)
     }
+    //mainWindow.setResizable(false)
   })
 }
 
@@ -45,7 +47,19 @@ const onWinTitleOp = () => {
   })
 }
 
+const onLoginSuccess = () => {
+  ipcMain.handle('loginSuccess',(e,{userInfo,wsUrl})=>{
+    const mainWindow = getWindow("main");
+    mainWindow.setResizable(true);
+    mainWindow.setMinimumSize(720,480);
+    mainWindow.setSize(720,480);
+    mainWindow.setResizable(false);
+    initWs(wsUrl+userInfo.token);
+  })
+}
+
 export{
     onLoginOrRegister,
-    onWinTitleOp
+    onWinTitleOp,
+    onLoginSuccess
 }

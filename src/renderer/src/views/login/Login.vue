@@ -35,6 +35,7 @@
           <el-input
             v-model.trim="formData.password"
             type="password"
+             max-length="18"
             placeholder="请输入密码"
              
             show-password
@@ -49,6 +50,7 @@
             v-model.trim="formData.rePassword"
             type="password"
             placeholder="请再次输入密码"
+            max-length="18"
             show-password
           ></el-input>
         </div>
@@ -59,12 +61,13 @@
         <div class="input-wrapper">
           <i class="iconfont icon-checkcode input-icon"></i>
           <el-input v-model.trim="formData.captcha" placeholder="请输入验证码"></el-input>
+          <img :src="checkCodeUrl" class="check-code" @click="changeCheckCode"/>
         </div>
       </el-form-item>
 
       <!-- 登录按钮 -->
       <el-form-item>
-        <el-button type="primary" class="login-btn" @click="handleLogin">{{
+        <el-button type="primary" class="login-btn" @click="submit">{{
           isLogin ? '登录' : '注册'
         }}</el-button>
       </el-form-item>
@@ -79,10 +82,17 @@
 <script setup>
 import { ref, reactive, getCurrentInstance, nextTick, onMounted } from "vue"
 import { useRouter,useRoute } from "vue-router"
+import md5 from "js-md5"
+import { useUserInfoStore } from '@/stores/UserInfoStore'
+const userInfoStore = useUserInfoStore();
+
 const { proxy } = getCurrentInstance();
 const router =useRouter();
 const route = useRoute();
 
+
+const showLoading = ref(false)
+const errorMsg = ref('')
 const isLogin = ref(true)
 const formData = ref({})
 const formDataRef = ref()
@@ -92,22 +102,137 @@ const rules = {
 }
 
 const changeOpType = async () => {
-  await window.electron.ipcRenderer.invoke('LoginOrRegister', !isLogin.value)
+  if (isElectron()) {
+    await window.api.ipcRenderer.invoke('LoginOrRegister', !isLogin.value)
+  }
   isLogin.value = !isLogin.value
+  nextTick(() => {
+    formDataRef.value.resetFields();
+    formData.value = {};
+    changeCheckCode();
+    clearVerify();
+  })
+}
+const clearVerify = () => {
+  errorMsg.value = '';
+}
+
+const checkValue  = (type,value,msg)=>{
+  if(proxy.Utils.isEmpty(value)){
+    errorMsg.value = msg;
+    return false;
+  }
+  if(type === 'email' && !proxy.Verify.checkEmail(value)){
+    errorMsg.value = msg;
+    return false;
+  }
+  if(type === 'password' && !proxy.Verify.checkPassword(value)){
+    errorMsg.value = msg;
+    return false;
+  }
+  return true;
+}
+const submit =async () => {
+  clearVerify();
+  if(!checkValue('email',formData.value.email,'请输入正确的邮箱')){
+    return;
+  }
+  if(!isLogin.value&&!checkValue(null,formData.value.nickName,'请输入昵称')){
+    return;
+  }
+  if(!checkValue('password',formData.value.password,'密码只能是数字、字母、特殊字符的8~18位')){
+    return;
+  }
+  if(!checkValue(null,formData.value.captcha,'请输入验证码')){
+    return;
+  }
+  if(!isLogin.value&&proxy.Utils.isEmpty(formData.value.rePassword)){
+    errorMsg.value = '请再次输入密码';
+    return;
+  }
+  if(!isLogin.value&&formData.value.rePassword!==formData.value.password){
+    errorMsg.value = '两次输入密码不一致';
+    return;
+  }
+
+  let result = await proxy.Request({
+  url:isLogin.value?proxy.Api.login:proxy.Api.register,
+  showLoading:false,
+  showError:false,
+  params:{
+    email:formData.value.email,
+    nickName:formData.value.nickName,
+    password:isLogin.value?md5(formData.value.password):formData.value.password,
+    checkCode:formData.value.captcha,
+    checkCodeKey:localStorage.getItem("checkCodeKey")
+  },
+  errorCallback:(response)=>{
+    showLoading.value = false;
+    changeCheckCode();
+    errorMsg.value = response.info
+  }
+})
+  if(result){
+    if (isElectron()) {
+      await window.api.ipcRenderer.invoke('loginSuccess',{
+        userInfo:result.data,
+        wsUrl:import.meta.env.VITE_WS
+      })
+    }
+    userInfoStore.setInfo(result.data);
+    router.push('/home')
+
+    return;
+  }
+
+  if(isLogin.value){
+    // 登录成功，跳转到主页面
+    
+  }else{
+    proxy.Message.success('注册成功，请登录');
+    changeOpType();
+  }
+};
+
+
+const checkCodeUrl = ref(null)
+
+const changeCheckCode =async() =>{
+  let result = await proxy.Request({
+     url:proxy.Api.checkCode,
+     params:{
+     }
+  })
+  if(!result){
+    return;
+  }
+  checkCodeUrl.value = result.data.checkCode;
+  localStorage.setItem("checkCodeKey",result.data.checkCodeKey)
+}
+
+changeCheckCode();
+
+// 检查是否在 Electron 环境中
+const isElectron = () => {
+  return typeof window !== 'undefined' && window.api && window.api.ipcRenderer
 }
 
 // 监听窗口状态变化
 onMounted(() => {
-  window.electron.ipcRenderer.on('winIsMax', (e, isMax) => {
-    isMaximized.value = isMax
-  })
+  if (isElectron()) {
+    window.api.ipcRenderer.on('winIsMax', (e, isMax) => {
+      isMaximized.value = isMax
+    })
+  }
 })
 
-const showLoading = ref(false)
-const errorMsg = ref('')
 </script>
 
 <style lang="scss" scoped>
+.check-code {
+cursor: pointer;width:120px;
+margin-left: 5px;
+}
 .title {
   height: 30px;
   -webkit-app-region: drag;
